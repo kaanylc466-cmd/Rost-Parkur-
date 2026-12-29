@@ -1,0 +1,58 @@
+name: Build HTML APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare web assets
+        run: |
+          mkdir -p www
+          if [ -f "index.html" ]; then
+            cp index.html www/index.html
+          elif [ -f "RostParkur (2).html" ]; then
+            cp "RostParkur (2).html" www/index.html
+          else
+            cp *.html www/ 2>/dev/null || true
+          fi
+          for d in css js assets img images audio sounds; do
+            if [ -d "$d" ]; then cp -r "$d" www/; fi
+          done
+
+      - name: Init Capacitor & Android
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Rost Parkur" "com.kaanylc.rostparkur" --web-dir=www
+          npx cap add android
+          npx cap copy android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rost-parkur-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
